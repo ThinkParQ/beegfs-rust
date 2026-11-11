@@ -285,8 +285,14 @@ impl_enum_protobuf_traits! {QuotaType=> pb::QuotaType,
 /// The BeeGFS authentication secret
 ///
 /// Sent by the `AuthenticateChannel` message to authenticate a connection.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, BeeSerde)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, BeeSerde)]
 pub struct AuthSecret(u64);
+
+impl Debug for AuthSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("AuthSecret(<redacted>)")
+    }
+}
 
 impl AuthSecret {
     /// Generates sha256 hash from the input byte slice and returns the AuthSecret containing the 8
