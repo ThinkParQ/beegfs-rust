@@ -694,7 +694,9 @@ pub enum LogTarget {
 pub enum ConnProtocol {
     Legacy,
     Plain,
+    Authenticated,
     Encrypted,
+    EncryptedFips,
 }
 
 impl ConnProtocol {
@@ -702,7 +704,9 @@ impl ConnProtocol {
         match self {
             ConnProtocol::Legacy => None,
             ConnProtocol::Plain => Some(Mode::Plain),
+            ConnProtocol::Authenticated => Some(Mode::Authenticated),
             ConnProtocol::Encrypted => Some(Mode::Encrypted),
+            ConnProtocol::EncryptedFips => Some(Mode::EncryptedFips),
         }
     }
 }

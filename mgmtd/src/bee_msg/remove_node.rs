@@ -39,7 +39,7 @@ For server nodes, the grpc handler must be used."
         log::info!("Node deleted: {node}");
 
         if version != version_before {
-            notify_identities_changed(app, version).await;
+            notify_identities_changed(app, version);
         }
 
         app.send_notifications(

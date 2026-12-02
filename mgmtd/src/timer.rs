@@ -48,7 +48,7 @@ async fn delete_stale_clients(app: RuntimeApp, mut run_state: RunStateHandle) {
                     log::info!("Deleted {affected} stale clients");
                 }
                 if version != version_before {
-                    crate::bee_msg::notify_identities_changed(&app, version).await;
+                    crate::bee_msg::notify_identities_changed(&app, version);
                 }
             }
             Err(err) => log::error!("Deleting stale clients failed: {err:#}"),

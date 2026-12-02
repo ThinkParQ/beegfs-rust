@@ -111,7 +111,9 @@ impl TlsSetup {
 fn mode_name(mode: Mode) -> &'static str {
     match mode {
         Mode::Plain => "plain",
+        Mode::Authenticated => "authenticated",
         Mode::Encrypted => "encrypted",
+        Mode::EncryptedFips => "encrypted-fips",
     }
 }
 

@@ -78,7 +78,7 @@ pub(crate) async fn delete_node(
         log::info!("Node deleted: {node}");
 
         if version != version_before {
-            crate::bee_msg::notify_identities_changed(app, version).await;
+            crate::bee_msg::notify_identities_changed(app, version);
         }
 
         app.send_notifications(

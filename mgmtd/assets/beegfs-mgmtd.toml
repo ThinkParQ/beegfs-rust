@@ -75,8 +75,8 @@
 # The authentication file location. Only used with conn-protocol = "legacy".
 # auth-file = "/etc/beegfs/conn.auth"
 
-# The BeeMsg connection protocol: "legacy", "plain" or "encrypted". Must be set to the same value
-# on all nodes.
+# The BeeMsg connection protocol: "legacy", "plain", "authenticated", "encrypted" or
+# "encrypted-fips". Must be set to the same value on all nodes.
 # conn-protocol = "legacy"
 
 # The PKCS#8 PEM private key file identifying this node. Create it with

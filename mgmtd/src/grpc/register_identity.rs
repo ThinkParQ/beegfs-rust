@@ -103,7 +103,7 @@ pub(crate) async fn register_identity(
     }
 
     if version != version_before {
-        bee_msg::notify_identities_changed(app, version).await;
+        bee_msg::notify_identities_changed(app, version);
     }
 
     Ok(pm::RegisterIdentityResponse {

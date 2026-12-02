@@ -44,7 +44,7 @@ pub(crate) async fn approve_keys(
     }
 
     if version != version_before {
-        crate::bee_msg::notify_identities_changed(app, version).await;
+        crate::bee_msg::notify_identities_changed(app, version);
     }
 
     Ok(pm::ApproveKeysResponse {})

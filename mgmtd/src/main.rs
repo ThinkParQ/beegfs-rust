@@ -5,7 +5,7 @@ use mgmtd::db::{self};
 use mgmtd::license::LicenseVerifier;
 use mgmtd::{StaticInfo, start};
 use shared::conn::ConnCrypto;
-use shared::conn::beecrypt::{KeyPair, KeyPairId};
+use shared::conn::beecrypt::{KeyPair, KeyPairId, KeyType};
 use shared::journald_logger;
 use shared::nic::check_ipv6;
 use shared::types::AuthSecret;
@@ -41,7 +41,7 @@ fn load_conn_crypto(config: &Config) -> Result<Option<ConnCrypto>> {
 }
 
 fn generate_key_file(path: &Path) -> Result<KeyPairId> {
-    let pem = KeyPair::generate()
+    let pem = KeyPair::generate(KeyType::P256)
         .map_err(|err| anyhow!("Generating connection key pair failed: {err}"))?;
     let keypair = KeyPair::load(pem.as_bytes())
         .map_err(|err| anyhow!("Loading the generated key pair failed: {err}"))?;

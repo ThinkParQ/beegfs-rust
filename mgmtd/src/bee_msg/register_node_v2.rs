@@ -97,7 +97,7 @@ impl HandleWithResponse for RegisterNodeV2 {
         }
 
         if update.identities_changed {
-            notify_identities_changed(app, update.identities_version).await;
+            notify_identities_changed(app, update.identities_version);
         }
 
         let fs_uuid: String = app

@@ -2,14 +2,13 @@ use super::*;
 use shared::bee_msg::misc::*;
 use shared::conn::PeerIdentity;
 
-pub(crate) async fn notify_identities_changed(app: &impl App, version: u64) {
+pub(crate) fn notify_identities_changed(app: &impl App, version: u64) {
     log::info!("Identities changed, notifying nodes about version {version}");
 
     app.send_notifications(
         &[NodeType::Meta, NodeType::Storage, NodeType::Client],
-        &RefreshIdentities { version },
-    )
-    .await;
+        RefreshIdentities { version },
+    );
 }
 
 impl HandleWithResponse for RegisterIdentity {
@@ -102,7 +101,7 @@ impl HandleWithResponse for RegisterIdentity {
         });
 
         if version != version_before {
-            notify_identities_changed(app, version).await;
+            notify_identities_changed(app, version);
         }
 
         Ok(RegisterIdentityResp {

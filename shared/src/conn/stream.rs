@@ -86,7 +86,12 @@ impl Stream {
             bail!("Handshake on stream to {} already completed", self.addr());
         }
 
-        let mut hs = Handshake::new(role, crypto.mode, &crypto.keypair, expected_peer_id)?;
+        let mut hs = Handshake::new(
+            role,
+            crypto.mode,
+            &crypto.keypair,
+            expected_peer_id.as_slice(),
+        )?;
         let mut buf = vec![0; MAX_HANDSHAKE_FRAME_LEN];
 
         let res = match timeout(time_limit, self.run_handshake(&mut hs, &mut buf)).await {
@@ -129,7 +134,7 @@ impl Stream {
             };
             self.read_raw(&mut buf[FRAME_HDR_LEN..len]).await?;
 
-            done = hs.step(&buf[..len])?;
+            done = hs.step_frame(&buf[..len])?;
         }
     }
 
@@ -332,13 +337,13 @@ mod test {
     use super::*;
     use crate::bee_msg::deserialize_body;
     use crate::bee_msg::misc::{Ack, GenericResponse};
-    use beecrypt::{KeyPair, Mode};
+    use beecrypt::{KeyPair, KeyType, Mode};
     use tokio::net::TcpListener;
 
     const TL: Duration = Duration::from_secs(5);
 
     fn crypto(mode: Mode) -> ConnCrypto {
-        let pem = KeyPair::generate().unwrap();
+        let pem = KeyPair::generate(KeyType::P256).unwrap();
         ConnCrypto::new(mode, KeyPair::load(pem.as_bytes()).unwrap())
     }
 
@@ -406,15 +411,25 @@ mod test {
     }
 
     #[tokio::test]
+    async fn round_trip_authenticated() {
+        round_trip(Mode::Authenticated).await;
+    }
+
+    #[tokio::test]
     async fn round_trip_encrypted() {
         round_trip(Mode::Encrypted).await;
     }
 
     #[tokio::test]
+    async fn round_trip_encrypted_fips() {
+        round_trip(Mode::EncryptedFips).await;
+    }
+
+    #[tokio::test]
     async fn peer_mismatch() {
         let (mut client, mut server) = pair().await;
-        let client_crypto = crypto(Mode::Encrypted);
-        let server_crypto = crypto(Mode::Encrypted);
+        let client_crypto = crypto(Mode::EncryptedFips);
+        let server_crypto = crypto(Mode::EncryptedFips);
 
         let (client_res, server_res) = tokio::join!(
             client.handshake(
@@ -433,7 +448,7 @@ mod test {
     async fn mode_mismatch() {
         let (mut client, mut server) = pair().await;
         let client_crypto = crypto(Mode::Plain);
-        let server_crypto = crypto(Mode::Encrypted);
+        let server_crypto = crypto(Mode::EncryptedFips);
 
         let (client_res, server_res) = tokio::join!(
             client.handshake(
