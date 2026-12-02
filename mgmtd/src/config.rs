@@ -543,6 +543,15 @@ impl Config {
             bail!("gRPC TLS can only be disabled with the legacy connection protocol");
         }
 
+        if let Some(mode) = self.conn_protocol.mode()
+            && mode.check().is_err()
+        {
+            bail!(
+                "conn-protocol \"authenticated\" and \"encrypted\" are not FIPS compliant and \
+not available in a FIPS build, use \"encrypted-fips\" instead"
+            );
+        }
+
         if self.registration_disable && self.conn_protocol != ConnProtocol::Legacy {
             bail!(
                 "registration-disable is only valid with the legacy connection protocol, \
