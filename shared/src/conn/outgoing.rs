@@ -7,7 +7,7 @@ use crate::conn::store::StoredStream;
 use crate::conn::stream::Stream;
 use crate::conn::{CONNECT_STREAM_TIME_LIMIT, ConnCrypto, GENERIC_STREAM_TIME_LIMIT, TCP_BUF_LEN};
 use crate::types::{AuthSecret, Uid};
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, bail};
 use beecrypt::{KeyPairId, Role};
 use std::fmt::Debug;
 use std::future::Future;
@@ -19,10 +19,10 @@ use tokio::net::UdpSocket;
 use tokio::time::timeout;
 
 pub trait PeerIdLookup: Debug + Send + Sync + 'static {
-    fn expected_peer_id(
+    fn expected_peer_ids(
         &self,
         node_uid: Uid,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<KeyPairId>>> + Send + '_>>;
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<KeyPairId>>> + Send + '_>>;
 }
 
 #[derive(Debug, Clone)]
@@ -145,17 +145,15 @@ impl Pool {
 
         // 2. Obtain a permit and try to open a new stream on each available address
         if let Some(permit) = self.store.try_acquire_permit(node_uid) {
-            let expected_peer_id = match self.crypto {
-                Some(ref crypto) => Some(
-                    crypto
-                        .peer_ids
-                        .expected_peer_id(node_uid)
-                        .await?
-                        .ok_or_else(|| {
-                            anyhow!("No key pair ID is known for node with uid {node_uid}")
-                        })?,
-                ),
-                None => None,
+            let expected_peer_ids = match self.crypto {
+                Some(ref crypto) => {
+                    let ids = crypto.peer_ids.expected_peer_ids(node_uid).await?;
+                    if ids.is_empty() {
+                        bail!("No key pair ID is known for node with uid {node_uid}");
+                    }
+                    ids
+                }
+                None => vec![],
             };
 
             let Some(addrs) = self.store.get_node_addrs(node_uid) else {
@@ -186,7 +184,7 @@ impl Pool {
                                 .handshake(
                                     Role::Initiator,
                                     &crypto.crypto,
-                                    expected_peer_id,
+                                    &expected_peer_ids,
                                     GENERIC_STREAM_TIME_LIMIT,
                                 )
                                 .await
@@ -384,11 +382,11 @@ mod test {
     struct FixedPeerId(KeyPairId);
 
     impl PeerIdLookup for FixedPeerId {
-        fn expected_peer_id(
+        fn expected_peer_ids(
             &self,
             _node_uid: Uid,
-        ) -> Pin<Box<dyn Future<Output = Result<Option<KeyPairId>>> + Send + '_>> {
-            Box::pin(async move { Ok(Some(self.0)) })
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<KeyPairId>>> + Send + '_>> {
+            Box::pin(async move { Ok(vec![self.0]) })
         }
     }
 

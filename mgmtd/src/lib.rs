@@ -21,7 +21,6 @@ use db::config::Config as dbConfig;
 use db::node_nic::ReplaceNic;
 use license::LicenseVerifier;
 use protobuf::license::CertType;
-use rusqlite::OptionalExtension;
 use shared::bee_msg::target::RefreshTargetStates;
 use shared::conn::beecrypt::KeyPairId;
 use shared::conn::outgoing::{OutgoingCrypto, PeerIdLookup, Pool};
@@ -204,34 +203,34 @@ pub async fn start(info: StaticInfo, license: LicenseVerifier) -> Result<RunCont
 struct DbPeerIds(sqlite::Connections);
 
 impl PeerIdLookup for DbPeerIds {
-    fn expected_peer_id(
+    fn expected_peer_ids(
         &self,
         node_uid: Uid,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<KeyPairId>>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<KeyPairId>>> + Send + '_>> {
         Box::pin(async move {
-            let key: Option<String> = self
+            let keys: Vec<String> = self
                 .0
                 .read_tx(move |tx| {
-                    Ok(tx
-                        .query_row(
-                            sql!(
-                                "SELECT k.key FROM nodes AS n
-                                INNER JOIN keys AS k USING (identity_id)
-                                WHERE n.node_uid = ?1
-                                ORDER BY k.key_id DESC LIMIT 1"
-                            ),
-                            [node_uid],
-                            |row| row.get(0),
-                        )
-                        .optional()?)
+                    tx.query_map_collect(
+                        sql!(
+                            "SELECT k.key FROM nodes AS n
+                            INNER JOIN keys AS k USING (identity_id)
+                            WHERE n.node_uid = ?1
+                            ORDER BY k.key_id"
+                        ),
+                        [node_uid],
+                        |row| row.get(0),
+                    )
+                    .map_err(Into::into)
                 })
                 .await?;
 
-            key.map(|key| {
-                key.parse()
-                    .map_err(|err| anyhow!("Invalid key pair ID {key} in database: {err}"))
-            })
-            .transpose()
+            keys.into_iter()
+                .map(|key| {
+                    key.parse()
+                        .map_err(|err| anyhow!("Invalid key pair ID {key} in database: {err}"))
+                })
+                .collect()
         })
     }
 }
@@ -389,5 +388,61 @@ pub const fn version_str() -> &'static str {
     match option_env!("VERSION") {
         Some(version) => version,
         None => "undefined",
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[tokio::test]
+    async fn expected_peer_ids() {
+        let db = db::test::setup_with_test_data().await;
+        let ids: Vec<KeyPairId> = ["a", "b", "c"]
+            .iter()
+            .map(|c| format!("sha256:{}", c.repeat(64)).parse().unwrap())
+            .collect();
+
+        db.write_tx({
+            let keys: Vec<String> = ids.iter().map(ToString::to_string).collect();
+            move |tx| {
+                tx.execute(
+                    sql!("INSERT INTO identities (identity_id) VALUES (1), (2)"),
+                    [],
+                )?;
+                tx.execute(
+                    sql!("INSERT INTO keys (key, identity_id) VALUES (?1, 1), (?2, 2), (?3, 1)"),
+                    [&keys[0], &keys[1], &keys[2]],
+                )?;
+                tx.execute(
+                    sql!("UPDATE nodes SET identity_id = 1 WHERE node_uid = 101001"),
+                    [],
+                )?;
+                tx.execute(
+                    sql!("UPDATE nodes SET identity_id = 2 WHERE node_uid = 101002"),
+                    [],
+                )?;
+                Ok(())
+            }
+        })
+        .await
+        .unwrap();
+
+        let lookup = DbPeerIds(db);
+        assert_eq!(
+            lookup.expected_peer_ids(101001.into()).await.unwrap(),
+            vec![ids[0], ids[2]]
+        );
+        assert_eq!(
+            lookup.expected_peer_ids(101002.into()).await.unwrap(),
+            vec![ids[1]]
+        );
+        assert!(
+            lookup
+                .expected_peer_ids(101003.into())
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 }

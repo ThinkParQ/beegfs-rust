@@ -79,19 +79,14 @@ impl Stream {
         &mut self,
         role: Role,
         crypto: &ConnCrypto,
-        expected_peer_id: Option<KeyPairId>,
+        expected_peer_ids: &[KeyPairId],
         time_limit: Duration,
     ) -> Result<KeyPairId> {
         if self.framing.is_some() {
             bail!("Handshake on stream to {} already completed", self.addr());
         }
 
-        let mut hs = Handshake::new(
-            role,
-            crypto.mode,
-            &crypto.keypair,
-            expected_peer_id.as_slice(),
-        )?;
+        let mut hs = Handshake::new(role, crypto.mode, &crypto.keypair, expected_peer_ids)?;
         let mut buf = vec![0; MAX_HANDSHAKE_FRAME_LEN];
 
         let res = match timeout(time_limit, self.run_handshake(&mut hs, &mut buf)).await {
@@ -360,14 +355,11 @@ mod test {
         let client_crypto = crypto(mode);
         let server_crypto = crypto(mode);
 
+        let expected = [client_crypto.key_id(), server_crypto.key_id()];
+
         let (client_res, server_res) = tokio::join!(
-            client.handshake(
-                Role::Initiator,
-                &client_crypto,
-                Some(server_crypto.key_id()),
-                TL
-            ),
-            server.handshake(Role::Responder, &server_crypto, None, TL)
+            client.handshake(Role::Initiator, &client_crypto, &expected, TL),
+            server.handshake(Role::Responder, &server_crypto, &[], TL)
         );
         assert_eq!(client_res.unwrap(), server_crypto.key_id());
         assert_eq!(server_res.unwrap(), client_crypto.key_id());
@@ -431,14 +423,11 @@ mod test {
         let client_crypto = crypto(Mode::EncryptedFips);
         let server_crypto = crypto(Mode::EncryptedFips);
 
+        let expected = [client_crypto.key_id()];
+
         let (client_res, server_res) = tokio::join!(
-            client.handshake(
-                Role::Initiator,
-                &client_crypto,
-                Some(client_crypto.key_id()),
-                TL
-            ),
-            server.handshake(Role::Responder, &server_crypto, None, TL)
+            client.handshake(Role::Initiator, &client_crypto, &expected, TL),
+            server.handshake(Role::Responder, &server_crypto, &[], TL)
         );
         client_res.unwrap_err();
         server_res.unwrap_err();
@@ -450,14 +439,11 @@ mod test {
         let client_crypto = crypto(Mode::Plain);
         let server_crypto = crypto(Mode::EncryptedFips);
 
+        let expected = [server_crypto.key_id()];
+
         let (client_res, server_res) = tokio::join!(
-            client.handshake(
-                Role::Initiator,
-                &client_crypto,
-                Some(server_crypto.key_id()),
-                TL
-            ),
-            server.handshake(Role::Responder, &server_crypto, None, TL)
+            client.handshake(Role::Initiator, &client_crypto, &expected, TL),
+            server.handshake(Role::Responder, &server_crypto, &[], TL)
         );
         client_res.unwrap_err();
         server_res.unwrap_err();
