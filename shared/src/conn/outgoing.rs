@@ -184,7 +184,10 @@ impl Pool {
                                 .handshake(
                                     Role::Initiator,
                                     &crypto.crypto,
-                                    &expected_peer_ids,
+                                    Box::new({
+                                        let ids = expected_peer_ids.clone();
+                                        move |id| ids.contains(id)
+                                    }),
                                     GENERIC_STREAM_TIME_LIMIT,
                                 )
                                 .await

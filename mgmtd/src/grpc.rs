@@ -384,7 +384,7 @@ pub(crate) fn serve(app: RuntimeApp, mut shutdown: RunStateHandle) -> Result<()>
 
     if let Some(ref crypto) = app.info.conn_crypto {
         let config = crypto
-            .grpc_server_config()
+            .grpc_server_config(Box::new(|_| true))
             .map_err(|err| anyhow!("Creating gRPC TLS config failed: {err}"))?;
 
         let listener = std::net::TcpListener::bind(serve_addr)

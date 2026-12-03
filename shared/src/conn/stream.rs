@@ -8,7 +8,7 @@ use crate::bee_serde::Serializable;
 use anyhow::{Result, anyhow, bail};
 use beecrypt::{
     AUTH_TAG_LEN, FRAME_HDR_LEN, FrameType, Handshake, KeyPairId, MAX_HANDSHAKE_FRAME_LEN,
-    MAX_PLAINTEXT_LEN, Role, Transport, peek_frame,
+    MAX_PLAINTEXT_LEN, PeerCheck, Role, Transport, peek_frame,
 };
 use std::fmt::Debug;
 use std::io;
@@ -79,14 +79,14 @@ impl Stream {
         &mut self,
         role: Role,
         crypto: &ConnCrypto,
-        expected_peer_ids: &[KeyPairId],
+        peer_check: PeerCheck,
         time_limit: Duration,
     ) -> Result<KeyPairId> {
         if self.framing.is_some() {
             bail!("Handshake on stream to {} already completed", self.addr());
         }
 
-        let mut hs = Handshake::new(role, crypto.mode, &crypto.keypair, expected_peer_ids)?;
+        let mut hs = Handshake::new(role, crypto.mode, &crypto.keypair, peer_check)?;
         let mut buf = vec![0; MAX_HANDSHAKE_FRAME_LEN];
 
         let res = match timeout(time_limit, self.run_handshake(&mut hs, &mut buf)).await {
@@ -337,6 +337,11 @@ mod test {
 
     const TL: Duration = Duration::from_secs(5);
 
+    fn any_of(ids: &[KeyPairId]) -> PeerCheck {
+        let ids = ids.to_vec();
+        Box::new(move |id| ids.contains(id))
+    }
+
     fn crypto(mode: Mode) -> ConnCrypto {
         let pem = KeyPair::generate(KeyType::P256).unwrap();
         ConnCrypto::new(mode, KeyPair::load(pem.as_bytes()).unwrap())
@@ -358,8 +363,8 @@ mod test {
         let expected = [client_crypto.key_id(), server_crypto.key_id()];
 
         let (client_res, server_res) = tokio::join!(
-            client.handshake(Role::Initiator, &client_crypto, &expected, TL),
-            server.handshake(Role::Responder, &server_crypto, &[], TL)
+            client.handshake(Role::Initiator, &client_crypto, any_of(&expected), TL),
+            server.handshake(Role::Responder, &server_crypto, Box::new(|_| true), TL)
         );
         assert_eq!(client_res.unwrap(), server_crypto.key_id());
         assert_eq!(server_res.unwrap(), client_crypto.key_id());
@@ -426,8 +431,8 @@ mod test {
         let expected = [client_crypto.key_id()];
 
         let (client_res, server_res) = tokio::join!(
-            client.handshake(Role::Initiator, &client_crypto, &expected, TL),
-            server.handshake(Role::Responder, &server_crypto, &[], TL)
+            client.handshake(Role::Initiator, &client_crypto, any_of(&expected), TL),
+            server.handshake(Role::Responder, &server_crypto, Box::new(|_| true), TL)
         );
         client_res.unwrap_err();
         server_res.unwrap_err();
@@ -442,8 +447,8 @@ mod test {
         let expected = [server_crypto.key_id()];
 
         let (client_res, server_res) = tokio::join!(
-            client.handshake(Role::Initiator, &client_crypto, &expected, TL),
-            server.handshake(Role::Responder, &server_crypto, &[], TL)
+            client.handshake(Role::Initiator, &client_crypto, any_of(&expected), TL),
+            server.handshake(Role::Responder, &server_crypto, Box::new(|_| true), TL)
         );
         client_res.unwrap_err();
         server_res.unwrap_err();

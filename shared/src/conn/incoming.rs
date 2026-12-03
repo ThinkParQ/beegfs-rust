@@ -148,7 +148,12 @@ async fn accept_identity(
     crypto: &ConnCrypto,
 ) -> Result<()> {
     let key_id = stream
-        .handshake(Role::Responder, crypto, &[], GENERIC_STREAM_TIME_LIMIT)
+        .handshake(
+            Role::Responder,
+            crypto,
+            Box::new(|_| true),
+            GENERIC_STREAM_TIME_LIMIT,
+        )
         .await
         .context("Handshake failed")?;
 

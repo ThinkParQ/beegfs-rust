@@ -54,8 +54,11 @@ impl ConnCrypto {
         self.keypair.id()
     }
 
-    pub fn grpc_server_config(&self) -> beecrypt::Result<Arc<beecrypt::rustls::ServerConfig>> {
-        self.keypair.grpc_server_config()
+    pub fn grpc_server_config(
+        &self,
+        peer_check: beecrypt::PeerCheck,
+    ) -> beecrypt::Result<Arc<beecrypt::rustls::ServerConfig>> {
+        self.keypair.grpc_server_config(peer_check)
     }
 }
 
