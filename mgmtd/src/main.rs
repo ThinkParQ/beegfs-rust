@@ -41,7 +41,7 @@ fn load_conn_crypto(config: &Config) -> Result<Option<ConnCrypto>> {
 }
 
 fn generate_key_file(path: &Path) -> Result<KeyPairId> {
-    let pem = KeyPair::generate(KeyType::P256)
+    let pem = KeyPair::generate(KeyType::P384)
         .map_err(|err| anyhow!("Generating connection key pair failed: {err}"))?;
     let keypair = KeyPair::load(pem.as_bytes())
         .map_err(|err| anyhow!("Loading the generated key pair failed: {err}"))?;

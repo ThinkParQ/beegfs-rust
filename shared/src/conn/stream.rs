@@ -343,7 +343,7 @@ mod test {
     }
 
     fn crypto(mode: Mode) -> ConnCrypto {
-        let pem = KeyPair::generate(KeyType::P256).unwrap();
+        let pem = KeyPair::generate(KeyType::P384).unwrap();
         ConnCrypto::new(mode, KeyPair::load(pem.as_bytes()).unwrap())
     }
 

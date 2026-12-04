@@ -52,7 +52,7 @@ impl TestApp {
     }
 
     pub async fn non_legacy_with_config(user_config: Config) -> Self {
-        let pem = KeyPair::generate(KeyType::P256).unwrap();
+        let pem = KeyPair::generate(KeyType::P384).unwrap();
         let crypto = ConnCrypto::new(Mode::EncryptedFips, KeyPair::load(pem.as_bytes()).unwrap());
         Self::build(user_config, Some(crypto)).await
     }
