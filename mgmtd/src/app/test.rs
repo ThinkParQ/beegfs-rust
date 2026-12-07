@@ -2,7 +2,7 @@ use super::*;
 use crate::config::Config;
 use shared::bee_msg::MsgId;
 use shared::conn::ConnCrypto;
-use shared::conn::beecrypt::{KeyPair, KeyType, Mode};
+use shared::conn::beecrypt::{KeyPair, KeyType, TransportMode};
 pub use shared::conn::msg_dispatch::test::TestRequest;
 use shared::nic::{NicFilter, query_nics};
 use shared::types::AuthSecret;
@@ -53,7 +53,10 @@ impl TestApp {
 
     pub async fn non_legacy_with_config(user_config: Config) -> Self {
         let pem = KeyPair::generate(KeyType::P384).unwrap();
-        let crypto = ConnCrypto::new(Mode::EncryptedFips, KeyPair::load(pem.as_bytes()).unwrap());
+        let crypto = ConnCrypto::new(
+            TransportMode::EncryptedFips,
+            KeyPair::load(pem.as_bytes()).unwrap(),
+        );
         Self::build(user_config, Some(crypto)).await
     }
 

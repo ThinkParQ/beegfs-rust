@@ -1,6 +1,6 @@
 //! Connection to other BeeGFS nodes
 
-use beecrypt::{KeyPair, KeyPairId, Mode};
+use beecrypt::{KeyPair, KeyPairId, TransportMode};
 use std::fmt::Debug;
 use std::sync::Arc;
 use std::time::Duration;
@@ -34,19 +34,19 @@ pub type IdentityId = i64;
 
 #[derive(Clone)]
 pub struct ConnCrypto {
-    mode: Mode,
+    mode: TransportMode,
     keypair: Arc<KeyPair>,
 }
 
 impl ConnCrypto {
-    pub fn new(mode: Mode, keypair: KeyPair) -> Self {
+    pub fn new(mode: TransportMode, keypair: KeyPair) -> Self {
         Self {
             mode,
             keypair: Arc::new(keypair),
         }
     }
 
-    pub fn mode(&self) -> Mode {
+    pub fn mode(&self) -> TransportMode {
         self.mode
     }
 

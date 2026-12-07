@@ -332,7 +332,7 @@ mod test {
     use super::*;
     use crate::bee_msg::deserialize_body;
     use crate::bee_msg::misc::{Ack, GenericResponse};
-    use beecrypt::{KeyPair, KeyType, Mode};
+    use beecrypt::{KeyPair, KeyType, TransportMode};
     use tokio::net::TcpListener;
 
     const TL: Duration = Duration::from_secs(5);
@@ -342,7 +342,7 @@ mod test {
         Box::new(move |id| ids.contains(id))
     }
 
-    fn crypto(mode: Mode) -> ConnCrypto {
+    fn crypto(mode: TransportMode) -> ConnCrypto {
         let pem = KeyPair::generate(KeyType::P384).unwrap();
         ConnCrypto::new(mode, KeyPair::load(pem.as_bytes()).unwrap())
     }
@@ -355,7 +355,7 @@ mod test {
         (client.unwrap(), Stream::from_tcp_stream(server, peer_addr))
     }
 
-    async fn round_trip(mode: Mode) {
+    async fn round_trip(mode: TransportMode) {
         let (mut client, mut server) = pair().await;
         let client_crypto = crypto(mode);
         let server_crypto = crypto(mode);
@@ -404,29 +404,29 @@ mod test {
 
     #[tokio::test]
     async fn round_trip_plain() {
-        round_trip(Mode::Plain).await;
+        round_trip(TransportMode::Plain).await;
     }
 
     #[tokio::test]
     async fn round_trip_authenticated() {
-        round_trip(Mode::Authenticated).await;
+        round_trip(TransportMode::Authenticated).await;
     }
 
     #[tokio::test]
     async fn round_trip_encrypted() {
-        round_trip(Mode::Encrypted).await;
+        round_trip(TransportMode::Encrypted).await;
     }
 
     #[tokio::test]
     async fn round_trip_encrypted_fips() {
-        round_trip(Mode::EncryptedFips).await;
+        round_trip(TransportMode::EncryptedFips).await;
     }
 
     #[tokio::test]
     async fn peer_mismatch() {
         let (mut client, mut server) = pair().await;
-        let client_crypto = crypto(Mode::EncryptedFips);
-        let server_crypto = crypto(Mode::EncryptedFips);
+        let client_crypto = crypto(TransportMode::EncryptedFips);
+        let server_crypto = crypto(TransportMode::EncryptedFips);
 
         let expected = [client_crypto.key_id()];
 
@@ -441,8 +441,8 @@ mod test {
     #[tokio::test]
     async fn mode_mismatch() {
         let (mut client, mut server) = pair().await;
-        let client_crypto = crypto(Mode::Plain);
-        let server_crypto = crypto(Mode::EncryptedFips);
+        let client_crypto = crypto(TransportMode::Plain);
+        let server_crypto = crypto(TransportMode::EncryptedFips);
 
         let expected = [server_crypto.key_id()];
 

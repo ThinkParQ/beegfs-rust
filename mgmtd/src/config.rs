@@ -5,7 +5,7 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, ValueEnum};
 use log::LevelFilter;
 use serde::{Deserialize, Deserializer};
-use shared::conn::beecrypt::Mode;
+use shared::conn::beecrypt::TransportMode;
 use shared::nic::{self, NicFilter};
 use shared::parser::{duration, integer_range};
 use shared::types::{Port, QuotaId};
@@ -709,13 +709,13 @@ pub enum ConnProtocol {
 }
 
 impl ConnProtocol {
-    pub fn mode(self) -> Option<Mode> {
+    pub fn mode(self) -> Option<TransportMode> {
         match self {
             ConnProtocol::Legacy => None,
-            ConnProtocol::Plain => Some(Mode::Plain),
-            ConnProtocol::Authenticated => Some(Mode::Authenticated),
-            ConnProtocol::Encrypted => Some(Mode::Encrypted),
-            ConnProtocol::EncryptedFips => Some(Mode::EncryptedFips),
+            ConnProtocol::Plain => Some(TransportMode::Plain),
+            ConnProtocol::Authenticated => Some(TransportMode::Authenticated),
+            ConnProtocol::Encrypted => Some(TransportMode::Encrypted),
+            ConnProtocol::EncryptedFips => Some(TransportMode::EncryptedFips),
         }
     }
 }

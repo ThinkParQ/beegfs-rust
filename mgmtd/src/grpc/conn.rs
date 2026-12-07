@@ -4,7 +4,7 @@ use rusqlite::OptionalExtension;
 use shared::conn::PeerIdentity;
 use shared::conn::beecrypt::rustls::ServerConfig;
 use shared::conn::beecrypt::rustls::server::Acceptor;
-use shared::conn::beecrypt::{KeyPairId, Mode, grpc_mode_alpn};
+use shared::conn::beecrypt::{KeyPairId, TransportMode, grpc_mode_alpn};
 use shared::run_state::RunStateHandle;
 use sqlite::TransactionExt;
 use sqlite_check::sql;
@@ -92,11 +92,11 @@ impl AsyncWrite for Conn {
 pub(crate) struct TlsSetup {
     config: Arc<ServerConfig>,
     mismatch: Arc<ServerConfig>,
-    mode: Mode,
+    mode: TransportMode,
 }
 
 impl TlsSetup {
-    pub(crate) fn new(config: Arc<ServerConfig>, mode: Mode) -> Self {
+    pub(crate) fn new(config: Arc<ServerConfig>, mode: TransportMode) -> Self {
         let mut mismatch = (*config).clone();
         mismatch.alpn_protocols = vec![grpc_mode_alpn(mode).to_vec()];
 
@@ -108,12 +108,12 @@ impl TlsSetup {
     }
 }
 
-fn mode_name(mode: Mode) -> &'static str {
+fn mode_name(mode: TransportMode) -> &'static str {
     match mode {
-        Mode::Plain => "plain",
-        Mode::Authenticated => "authenticated",
-        Mode::Encrypted => "encrypted",
-        Mode::EncryptedFips => "encrypted-fips",
+        TransportMode::Plain => "plain",
+        TransportMode::Authenticated => "authenticated",
+        TransportMode::Encrypted => "encrypted",
+        TransportMode::EncryptedFips => "encrypted-fips",
     }
 }
 
