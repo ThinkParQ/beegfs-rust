@@ -5,7 +5,9 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, ValueEnum};
 use log::LevelFilter;
 use serde::{Deserialize, Deserializer};
-use shared::conn::beecrypt::TransportMode;
+use shared::conn::beecrypt::{
+    Config as BeecryptConfig, Error as BeecryptError, KxGroup, Role, TransportMode,
+};
 use shared::nic::{self, NicFilter};
 use shared::parser::{duration, integer_range};
 use shared::types::{Port, QuotaId};
@@ -98,6 +100,20 @@ fn deserialize_optional_u32_range<'de, D: Deserializer<'de>>(
 
 fn deserialize_duration<'de, D: Deserializer<'de>>(de: D) -> Result<Option<Duration>, D::Error> {
     Ok(Some(duration::deserialize(de)?))
+}
+
+fn parse_kx_group(s: &str) -> Result<KxGroup, String> {
+    s.parse().map_err(|_| {
+        let names: Vec<_> = KxGroup::ALL.iter().map(|g| g.name()).collect();
+        format!("valid values: {}", names.join(", "))
+    })
+}
+
+fn deserialize_kx_groups<'de, D: Deserializer<'de>>(de: D) -> Result<Option<KxGroup>, D::Error> {
+    let s = String::deserialize(de)?;
+    parse_kx_group(&s).map(Some).map_err(|err| {
+        serde::de::Error::custom(format!("invalid key exchange groups {s:?}, {err}"))
+    })
 }
 
 generate_structs! {
@@ -290,6 +306,18 @@ generate_structs! {
     #[arg(long)]
     #[arg(value_name = "PROTOCOL")]
     conn_protocol: ConnProtocol = ConnProtocol::Legacy,
+
+    /// The TLS key exchange groups for BeeMsg and gRPC. [default: default]
+    ///
+    /// Must be set to the same value on all nodes. `default` selects `secp256r1` with `plain` and
+    /// `authenticated`, and `secp384r1mlkem1024-fallback` with `encrypted` and `encrypted-fips`.
+    /// The `-fallback` values also accept the classic part of the hybrid group. Ignored with
+    /// `conn-protocol = "legacy"`.
+    #[arg(long)]
+    #[arg(value_name = "GROUPS")]
+    #[arg(value_parser = parse_kx_group)]
+    #[serde(deserialize_with = "deserialize_kx_groups")]
+    conn_key_exchange_groups: KxGroup = KxGroup::Default,
 
     /// The PKCS#8 PEM private key file identifying this node. [default: /etc/beegfs/mgmtd-key.pem]
     ///
@@ -543,13 +571,31 @@ impl Config {
             bail!("gRPC TLS can only be disabled with the legacy connection protocol");
         }
 
-        if let Some(mode) = self.conn_protocol.mode()
-            && mode.check().is_err()
-        {
-            bail!(
-                "conn-protocol \"authenticated\" and \"encrypted\" are not FIPS compliant and \
+        if let Some(mode) = self.conn_protocol.mode() {
+            let check = |kx_group| {
+                BeecryptConfig {
+                    role: Role::Initiator,
+                    mode,
+                    kx_group,
+                }
+                .check()
+            };
+            if check(KxGroup::Secp384r1).is_err() {
+                bail!(
+                    "conn-protocol \"authenticated\" and \"encrypted\" are not FIPS compliant and \
 not available in a FIPS build, use \"encrypted-fips\" instead"
-            );
+                );
+            }
+
+            let kx_group = self.conn_key_exchange_groups.resolve(mode);
+            match check(kx_group) {
+                Ok(()) => {}
+                Err(BeecryptError::Fips) => bail!(
+                    "conn-key-exchange-groups \"{kx_group}\" is not FIPS compliant and not \
+available in a FIPS build"
+                ),
+                Err(err) => bail!("Checking conn-key-exchange-groups \"{kx_group}\" failed: {err}"),
+            }
         }
 
         if self.registration_disable && self.conn_protocol != ConnProtocol::Legacy {

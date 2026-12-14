@@ -2,7 +2,7 @@ use super::*;
 use crate::config::Config;
 use shared::bee_msg::MsgId;
 use shared::conn::ConnCrypto;
-use shared::conn::beecrypt::{KeyPair, KeyType, TransportMode};
+use shared::conn::beecrypt::{KeyPair, KeyType, KxGroup, TransportMode};
 pub use shared::conn::msg_dispatch::test::TestRequest;
 use shared::nic::{NicFilter, query_nics};
 use shared::types::AuthSecret;
@@ -55,6 +55,7 @@ impl TestApp {
         let pem = KeyPair::generate(KeyType::P384).unwrap();
         let crypto = ConnCrypto::new(
             TransportMode::EncryptedFips,
+            KxGroup::Secp384r1Mlkem1024Fallback,
             KeyPair::load(pem.as_bytes()).unwrap(),
         );
         Self::build(user_config, Some(crypto)).await

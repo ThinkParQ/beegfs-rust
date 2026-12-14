@@ -7,7 +7,7 @@ use crate::bee_msg::{
 use crate::bee_serde::Serializable;
 use anyhow::{Result, anyhow, bail};
 use beecrypt::{
-    AUTH_TAG_LEN, FRAME_HDR_LEN, FrameType, Handshake, KeyPairId, MAX_HANDSHAKE_FRAME_LEN,
+    AUTH_TAG_LEN, Config, FRAME_HDR_LEN, FrameType, Handshake, KeyPairId, MAX_HANDSHAKE_FRAME_LEN,
     MAX_PLAINTEXT_LEN, PeerCheck, Role, Transport, peek_frame,
 };
 use std::fmt::Debug;
@@ -86,7 +86,12 @@ impl Stream {
             bail!("Handshake on stream to {} already completed", self.addr());
         }
 
-        let mut hs = Handshake::new(role, crypto.mode, &crypto.keypair, peer_check)?;
+        let config = Config {
+            role,
+            mode: crypto.mode,
+            kx_group: crypto.kx_group,
+        };
+        let mut hs = Handshake::new(&config, &crypto.keypair, peer_check)?;
         let mut buf = vec![0; MAX_HANDSHAKE_FRAME_LEN];
 
         let res = match timeout(time_limit, self.run_handshake(&mut hs, &mut buf)).await {
@@ -332,7 +337,7 @@ mod test {
     use super::*;
     use crate::bee_msg::deserialize_body;
     use crate::bee_msg::misc::{Ack, GenericResponse};
-    use beecrypt::{KeyPair, KeyType, TransportMode};
+    use beecrypt::{KeyPair, KeyType, KxGroup, TransportMode};
     use tokio::net::TcpListener;
 
     const TL: Duration = Duration::from_secs(5);
@@ -344,7 +349,11 @@ mod test {
 
     fn crypto(mode: TransportMode) -> ConnCrypto {
         let pem = KeyPair::generate(KeyType::P384).unwrap();
-        ConnCrypto::new(mode, KeyPair::load(pem.as_bytes()).unwrap())
+        ConnCrypto::new(
+            mode,
+            KxGroup::Secp384r1Mlkem1024Fallback,
+            KeyPair::load(pem.as_bytes()).unwrap(),
+        )
     }
 
     async fn pair() -> (Stream, Stream) {

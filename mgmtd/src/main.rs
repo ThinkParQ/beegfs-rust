@@ -31,13 +31,16 @@ fn load_conn_crypto(config: &Config) -> Result<Option<ConnCrypto>> {
     let keypair = KeyPair::load(&pem)
         .map_err(|err| anyhow!("Loading connection key file {path:?} failed: {err}"))?;
 
+    let kx_group = config.conn_key_exchange_groups;
+
     log::warn!(
-        "Using connection protocol {:?} with key pair ID {}",
+        "Using connection protocol {:?} with key exchange groups {} and key pair ID {}",
         config.conn_protocol,
+        kx_group.resolve(mode),
         keypair.id()
     );
 
-    Ok(Some(ConnCrypto::new(mode, keypair)))
+    Ok(Some(ConnCrypto::new(mode, kx_group, keypair)))
 }
 
 fn generate_key_file(path: &Path) -> Result<KeyPairId> {

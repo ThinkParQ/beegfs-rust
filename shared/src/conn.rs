@@ -1,6 +1,6 @@
 //! Connection to other BeeGFS nodes
 
-use beecrypt::{KeyPair, KeyPairId, TransportMode};
+use beecrypt::{KeyPair, KeyPairId, KxGroup, TransportMode};
 use std::fmt::Debug;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,19 +35,25 @@ pub type IdentityId = i64;
 #[derive(Clone)]
 pub struct ConnCrypto {
     mode: TransportMode,
+    kx_group: KxGroup,
     keypair: Arc<KeyPair>,
 }
 
 impl ConnCrypto {
-    pub fn new(mode: TransportMode, keypair: KeyPair) -> Self {
+    pub fn new(mode: TransportMode, kx_group: KxGroup, keypair: KeyPair) -> Self {
         Self {
             mode,
+            kx_group,
             keypair: Arc::new(keypair),
         }
     }
 
     pub fn mode(&self) -> TransportMode {
         self.mode
+    }
+
+    pub fn kx_group(&self) -> KxGroup {
+        self.kx_group
     }
 
     pub fn key_id(&self) -> KeyPairId {
@@ -58,7 +64,8 @@ impl ConnCrypto {
         &self,
         peer_check: beecrypt::PeerCheck,
     ) -> beecrypt::Result<Arc<beecrypt::rustls::ServerConfig>> {
-        self.keypair.grpc_server_config(peer_check)
+        self.keypair
+            .grpc_server_config(self.mode, self.kx_group, peer_check)
     }
 }
 
@@ -66,6 +73,7 @@ impl Debug for ConnCrypto {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ConnCrypto")
             .field("mode", &self.mode)
+            .field("kx_group", &self.kx_group)
             .field("key_id", &self.keypair.id().to_string())
             .finish()
     }

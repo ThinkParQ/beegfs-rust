@@ -79,6 +79,16 @@
 # "encrypted-fips". Must be set to the same value on all nodes.
 # conn-protocol = "legacy"
 
+# The TLS key exchange groups for BeeMsg and gRPC. Must be set to the same value on all nodes.
+# "default" selects "secp256r1" with "plain" and "authenticated", and
+# "secp384r1mlkem1024-fallback" with "encrypted" and "encrypted-fips". Values: "default",
+# "secp256r1", "secp384r1", "x25519", "mlkem1024", "secp256r1mlkem768",
+# "secp256r1mlkem768-fallback", "secp384r1mlkem1024", "secp384r1mlkem1024-fallback",
+# "x25519mlkem768", "x25519mlkem768-fallback". The "-fallback" values also accept the classic part
+# of the hybrid group. The "x25519" values are not available in a FIPS build. Ignored with
+# "legacy".
+# conn-key-exchange-groups = "default"
+
 # The PKCS#8 PEM private key file identifying this node. Create it with
 # "beegfs-mgmtd --generate-key". Ignored with "legacy".
 # conn-key-file = "/etc/beegfs/mgmtd-key.pem"

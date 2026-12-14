@@ -355,7 +355,7 @@ mod test {
     use crate::conn::msg_dispatch::{DispatchRequest, Request};
     use crate::conn::{IdentityId, incoming};
     use crate::run_state;
-    use beecrypt::{KeyPair, KeyType, TransportMode};
+    use beecrypt::{KeyPair, KeyType, KxGroup, TransportMode};
     use std::net::Ipv4Addr;
 
     #[derive(Clone, Debug)]
@@ -397,6 +397,7 @@ mod test {
         let pem = KeyPair::generate(KeyType::P384).unwrap();
         ConnCrypto::new(
             TransportMode::EncryptedFips,
+            KxGroup::Secp384r1Mlkem1024Fallback,
             KeyPair::load(pem.as_bytes()).unwrap(),
         )
     }
