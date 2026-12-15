@@ -71,7 +71,10 @@ mod test {
                         name: name.map(str::to_string),
                         addr: "127.0.0.1:1".to_string(),
                     };
-                    let modes = bee_msg::AdmissionModes::from_config(&Default::default());
+                    let modes = bee_msg::AdmissionModes {
+                        client: crate::config::RegisterClientMode::Auto,
+                        server: crate::config::RegisterServerMode::Auto,
+                    };
                     match bee_msg::admit_key(tx, modes, &req)? {
                         bee_msg::Admission::Registered(id) => Ok(id),
                         other => Err(anyhow!("Not registered: {other:?}")),

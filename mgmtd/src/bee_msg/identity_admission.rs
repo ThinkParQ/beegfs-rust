@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{Config, RegisterClientMode, RegisterServerMode, TokenScope};
+use crate::config::{RegisterClientMode, RegisterServerMode, TokenScope};
 use aws_lc_rs::constant_time::verify_slices_are_equal;
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
@@ -46,11 +46,11 @@ pub(crate) struct AdmissionModes {
 }
 
 impl AdmissionModes {
-    pub(crate) fn from_config(config: &Config) -> Self {
-        Self {
-            client: config.register_client_mode,
-            server: config.register_server_mode,
-        }
+    pub(crate) fn load(tx: &Transaction) -> Result<Self> {
+        Ok(Self {
+            client: crate::settings::register_client_mode(tx)?,
+            server: crate::settings::register_server_mode(tx)?,
+        })
     }
 }
 
@@ -117,6 +117,12 @@ pub(crate) fn admit_key(
 
     let name = req.node.is_none().then_some(req.name.as_deref()).flatten();
 
+    if req.category == KeyCategory::Client && modes.client == RegisterClientMode::Disabled {
+        return Ok(Admission::Rejected(
+            "Registration of new client identities is disabled".to_string(),
+        ));
+    }
+
     if let Some(token) = &req.token {
         if req.category == KeyCategory::Server {
             return Ok(Admission::Rejected(
@@ -138,12 +144,12 @@ pub(crate) fn admit_key(
 
     let (automatic, approval) = match req.category {
         KeyCategory::Client => match modes.client {
-            RegisterClientMode::Automatic => (true, false),
-            RegisterClientMode::Token => (false, false),
+            RegisterClientMode::Auto => (true, false),
+            RegisterClientMode::Token | RegisterClientMode::Disabled => (false, false),
             RegisterClientMode::Approval | RegisterClientMode::Both => (false, true),
         },
         KeyCategory::Server => match modes.server {
-            RegisterServerMode::Automatic => (true, false),
+            RegisterServerMode::Auto => (true, false),
             RegisterServerMode::Approval => (false, true),
             RegisterServerMode::Disabled => (false, false),
         },
@@ -404,7 +410,7 @@ mod test {
     #[test]
     fn automatic() {
         with_test_data(|tx| {
-            let m = modes(RegisterClientMode::Automatic, RegisterServerMode::Automatic);
+            let m = modes(RegisterClientMode::Auto, RegisterServerMode::Auto);
 
             let Admission::Registered(id) = admit_key(tx, m, &client("a", None)).unwrap() else {
                 panic!("not registered");
@@ -427,9 +433,39 @@ mod test {
     }
 
     #[test]
+    fn client_disabled() {
+        with_test_data(|tx| {
+            let m = modes(RegisterClientMode::Disabled, RegisterServerMode::Auto);
+            let token = create_identity_token(tx, TokenScope::Admin, false, None).unwrap();
+
+            assert!(matches!(
+                admit_key(tx, m, &client("a", None)).unwrap(),
+                Admission::Rejected(_)
+            ));
+            assert!(matches!(
+                admit_key(tx, m, &client("a", Some(&token))).unwrap(),
+                Admission::Rejected(_)
+            ));
+            assert_eq!(pending_count(tx), 0);
+
+            let m = modes(RegisterClientMode::Token, RegisterServerMode::Auto);
+            let Admission::Registered(id) = admit_key(tx, m, &client("a", Some(&token))).unwrap()
+            else {
+                panic!("token was consumed by the rejected attempt");
+            };
+
+            let m = modes(RegisterClientMode::Disabled, RegisterServerMode::Auto);
+            assert_eq!(
+                admit_key(tx, m, &client("a", None)).unwrap(),
+                Admission::Known(id)
+            );
+        });
+    }
+
+    #[test]
     fn tokens() {
         with_test_data(|tx| {
-            let m = modes(RegisterClientMode::Token, RegisterServerMode::Automatic);
+            let m = modes(RegisterClientMode::Token, RegisterServerMode::Auto);
 
             assert!(matches!(
                 admit_key(tx, m, &client("a", None)).unwrap(),

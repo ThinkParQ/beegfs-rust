@@ -37,6 +37,7 @@ mod delete_pool;
 mod delete_target;
 mod generate_identity_token;
 mod get_buddy_groups;
+mod get_config;
 mod get_identities;
 mod get_license;
 mod get_nodes;
@@ -55,6 +56,7 @@ mod reset_target_registration_token;
 mod revoke_identity;
 mod revoke_tokens;
 mod set_alias;
+mod set_config;
 mod set_default_quota_limits;
 mod set_quota_limits;
 mod set_target_state;
@@ -238,6 +240,17 @@ impl pm::management_server::Management for ManagementService {
     }
 
     impl_grpc_handler! {
+        get_config,
+        pm::GetConfigRequest => pm::GetConfigResponse,
+        "Get config"
+    }
+    impl_grpc_handler! {
+        set_config,
+        pm::SetConfigRequest => pm::SetConfigResponse,
+        "Set config"
+    }
+
+    impl_grpc_handler! {
         get_license,
         pm::GetLicenseRequest => pm::GetLicenseResponse,
         "Get license"
@@ -288,6 +301,8 @@ const ADMIN_METHODS: &[&str] = &[
     "RevokeIdentity",
     "ListTokens",
     "RevokeTokens",
+    "GetConfig",
+    "SetConfig",
 ];
 
 #[derive(Clone, Debug)]

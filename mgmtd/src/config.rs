@@ -179,6 +179,18 @@ generate_structs! {
     #[serde(skip)]
     generate_identity_token: Option<TokenScope> = None,
 
+    /// Sets a runtime config entry in the database, then exits. Can be given multiple times.
+    ///
+    /// Takes the same keys and values as `beegfs config set`. Combined with `--init` or
+    /// `--import-from-v7`, the entries are written into the new database. Otherwise uses
+    /// `--db-file` for the database location or the default if not given, and can be run while
+    /// the management is running.
+    #[arg(long)]
+    #[arg(num_args = 1)]
+    #[arg(value_name = "KEY=VALUE")]
+    #[serde(skip)]
+    set_config: Vec<String> = vec![],
+
     /// Makes the token created by `--generate-identity-token` usable by any number of identities.
     #[arg(long)]
     #[arg(num_args = 0..=1, default_missing_value = "true")]
@@ -326,30 +338,6 @@ generate_structs! {
     #[arg(value_name = "PATH")]
     conn_key_file: PathBuf = "/etc/beegfs/mgmtd-key.pem".into(),
 
-    /// Defines how new client identities (client nodes, ctl, fsck) are accepted. [default: automatic]
-    ///
-    /// * `automatic` accepts every new identity.
-    /// * `token` requires an identity token.
-    /// * `approval` keeps the identity pending until an admin approves it.
-    /// * `both` accepts an identity token or keeps the identity pending without one.
-    ///
-    /// A provided but invalid identity token is always rejected. Ignored with
-    /// `conn-protocol = "legacy"`.
-    #[arg(long)]
-    #[arg(value_name = "MODE")]
-    register_client_mode: RegisterClientMode = RegisterClientMode::Automatic,
-
-    /// Defines how new server identities (meta, storage, mon) are accepted. [default: automatic]
-    ///
-    /// * `automatic` accepts every new identity.
-    /// * `approval` keeps the identity pending until an admin approves it.
-    /// * `disabled` refuses new server identities, nodes and targets.
-    ///
-    /// Replaces `registration-disable`. Ignored with `conn-protocol = "legacy"`.
-    #[arg(long)]
-    #[arg(value_name = "MODE")]
-    register_server_mode: RegisterServerMode = RegisterServerMode::Automatic,
-
     /// Defines which identities may run elevated ctl commands. [default: any]
     ///
     /// * `admin` allows them only for admin identities.
@@ -365,7 +353,8 @@ generate_structs! {
 
     /// Disables registration of new nodes and targets (clients excluded).
     ///
-    /// Only valid with `conn-protocol = "legacy"`. Use `register-server-mode` otherwise.
+    /// Only valid with `conn-protocol = "legacy"`. Use `beegfs config set
+    /// register-server-mode=disabled` otherwise.
     #[arg(long)]
     #[arg(num_args = 0..=1, default_missing_value = "true")]
     registration_disable: bool = false,
@@ -601,7 +590,7 @@ available in a FIPS build"
         if self.registration_disable && self.conn_protocol != ConnProtocol::Legacy {
             bail!(
                 "registration-disable is only valid with the legacy connection protocol, \
-use register-server-mode = \"disabled\" instead"
+use \"beegfs config set register-server-mode=disabled\" instead"
             );
         }
 
@@ -613,6 +602,12 @@ use register-server-mode = \"disabled\" instead"
             bail!(
                 "generate-key cannot be combined with init, import-from-v7 or generate-identity-token"
             );
+        }
+
+        if !self.set_config.is_empty()
+            && (self.generate_key.is_some() || self.generate_identity_token.is_some())
+        {
+            bail!("set-config cannot be combined with generate-key or generate-identity-token");
         }
 
         if self.identity_token_reusable && self.generate_identity_token.is_none() {
@@ -770,17 +765,18 @@ impl ConnProtocol {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RegisterClientMode {
-    Automatic,
+    Auto,
     Token,
     Approval,
     Both,
+    Disabled,
 }
 
 /// Defines how new server identities are accepted
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RegisterServerMode {
-    Automatic,
+    Auto,
     Approval,
     Disabled,
 }

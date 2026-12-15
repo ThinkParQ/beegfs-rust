@@ -46,14 +46,13 @@ impl HandleWithResponse for RegisterIdentity {
             name: Some(name).filter(|name| !name.is_empty()),
             addr: req.addr().to_string(),
         };
-        let modes = AdmissionModes::from_config(&app.static_info().user_config);
 
         let (admission, version_before, version) = app
             .write_tx({
                 let key_req = key_req.clone();
                 move |tx| {
                     let version_before = db::identity::version(tx)?;
-                    let admission = admit_key(tx, modes, &key_req)?;
+                    let admission = admit_key(tx, AdmissionModes::load(tx)?, &key_req)?;
                     Ok((admission, version_before, db::identity::version(tx)?))
                 }
             })

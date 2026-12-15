@@ -299,10 +299,10 @@ mod test {
 
     #[tokio::test]
     async fn server_approval() {
-        let app = TestApp::non_legacy_with_config(crate::config::Config {
-            register_server_mode: crate::config::RegisterServerMode::Approval,
-            ..Default::default()
-        })
+        let app = TestApp::non_legacy_with_modes(
+            crate::config::RegisterClientMode::Auto,
+            crate::config::RegisterServerMode::Approval,
+        )
         .await;
         let key_id: KeyPairId = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
         let mut req = TestRequest::new(Header::default());
@@ -329,10 +329,10 @@ mod test {
 
     #[tokio::test]
     async fn servers_disabled() {
-        let app = TestApp::non_legacy_with_config(crate::config::Config {
-            register_server_mode: crate::config::RegisterServerMode::Disabled,
-            ..Default::default()
-        })
+        let app = TestApp::non_legacy_with_modes(
+            crate::config::RegisterClientMode::Auto,
+            crate::config::RegisterServerMode::Disabled,
+        )
         .await;
         let key_id: KeyPairId = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
         let mut req = TestRequest::new(Header::default());
@@ -354,10 +354,10 @@ mod test {
 
     #[tokio::test]
     async fn client_token() {
-        let app = TestApp::non_legacy_with_config(crate::config::Config {
-            register_client_mode: crate::config::RegisterClientMode::Token,
-            ..Default::default()
-        })
+        let app = TestApp::non_legacy_with_modes(
+            crate::config::RegisterClientMode::Token,
+            crate::config::RegisterServerMode::Auto,
+        )
         .await;
         let token = app
             .write_tx(|tx| {

@@ -108,10 +108,16 @@ pub(super) struct PeerKey {
     pub addr: String,
 }
 
-pub(super) fn new_servers_disabled(info: &StaticInfo) -> bool {
-    match info.conn_crypto {
-        Some(_) => info.user_config.register_server_mode == RegisterServerMode::Disabled,
-        None => info.user_config.registration_disable,
+pub(super) fn legacy_registration_disable(info: &StaticInfo) -> Option<bool> {
+    info.conn_crypto
+        .is_none()
+        .then_some(info.user_config.registration_disable)
+}
+
+pub(super) fn new_servers_disabled(tx: &Transaction, legacy: Option<bool>) -> Result<bool> {
+    match legacy {
+        Some(disable) => Ok(disable),
+        None => Ok(crate::settings::register_server_mode(tx)? == RegisterServerMode::Disabled),
     }
 }
 
@@ -124,8 +130,7 @@ pub(super) async fn update_node(
 ) -> Result<NodeRegistration> {
     let nics = msg.nics.clone();
     let requested_node_id = msg.node_id;
-    let registration_disable = new_servers_disabled(app.static_info());
-    let modes = AdmissionModes::from_config(&app.static_info().user_config);
+    let legacy_disable = legacy_registration_disable(app.static_info());
     let key_req = peer_key.map(|k| KeyRequest {
         key_id: k.key_id,
         category: KeyCategory::of_node_type(msg.node_type),
@@ -178,8 +183,10 @@ pub(super) async fn update_node(
         .write_tx_no_sync(move |tx| {
             let version_before = db::identity::version(tx)?;
 
+            let registration_disable = new_servers_disabled(tx, legacy_disable)?;
+
             let identity_id = match &key_req {
-                Some(key_req) => match admit_key(tx, modes, key_req)? {
+                Some(key_req) => match admit_key(tx, AdmissionModes::load(tx)?, key_req)? {
                     Admission::Known(identity_id) | Admission::Registered(identity_id) => {
                         Some(identity_id)
                     }

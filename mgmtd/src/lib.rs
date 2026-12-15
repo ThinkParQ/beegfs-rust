@@ -10,6 +10,7 @@ mod grpc;
 pub mod license;
 pub use bee_msg::create_identity_token;
 mod quota;
+pub mod settings;
 mod timer;
 mod types;
 

@@ -51,6 +51,33 @@ impl TestApp {
         Self::non_legacy_with_config(Config::default()).await
     }
 
+    pub async fn non_legacy_with_modes(
+        client: crate::config::RegisterClientMode,
+        server: crate::config::RegisterServerMode,
+    ) -> Self {
+        let app = Self::non_legacy().await;
+        app.set_modes(client, server).await;
+        app
+    }
+
+    pub async fn set_modes(
+        &self,
+        client: crate::config::RegisterClientMode,
+        server: crate::config::RegisterServerMode,
+    ) {
+        use crate::settings::{Setting, set};
+        use clap::ValueEnum;
+        let client = client.to_possible_value().unwrap().get_name().to_string();
+        let server = server.to_possible_value().unwrap().get_name().to_string();
+        self.db
+            .write_tx(move |tx| {
+                set(tx, Setting::RegisterClientMode, &client)?;
+                set(tx, Setting::RegisterServerMode, &server)
+            })
+            .await
+            .unwrap();
+    }
+
     pub async fn non_legacy_with_config(user_config: Config) -> Self {
         let pem = KeyPair::generate(KeyType::P384).unwrap();
         let crypto = ConnCrypto::new(
@@ -69,7 +96,7 @@ impl TestApp {
         .await
         .unwrap();
 
-        Self {
+        let app = Self {
             db,
             info: Arc::new(StaticInfo {
                 user_config,
@@ -86,7 +113,13 @@ impl TestApp {
                 use_ipv6: false,
             }),
             data: Arc::new(Mutex::new(TestData::default())),
-        }
+        };
+        app.set_modes(
+            crate::config::RegisterClientMode::Auto,
+            crate::config::RegisterServerMode::Auto,
+        )
+        .await;
+        app
     }
 
     pub fn set_request_handler<T: FnMut(&dyn Any) -> Result<Box<dyn Any>> + Send + 'static>(

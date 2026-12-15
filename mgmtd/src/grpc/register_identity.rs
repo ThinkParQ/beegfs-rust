@@ -35,12 +35,11 @@ pub(crate) async fn register_identity(
         name: name.clone(),
         addr: info.addr.to_string(),
     };
-    let modes = bee_msg::AdmissionModes::from_config(&app.static_info().user_config);
 
     let (admission, admin, version_before, version) = app
         .write_tx(move |tx| {
             let version_before = db::identity::version(tx)?;
-            let admission = bee_msg::admit_key(tx, modes, &key_req)?;
+            let admission = bee_msg::admit_key(tx, bee_msg::AdmissionModes::load(tx)?, &key_req)?;
 
             let admin = match admission {
                 bee_msg::Admission::Known(identity_id)

@@ -78,7 +78,6 @@ mod test {
 
     async fn use_token(app: &TestApp, c: &str, token: &str) -> Admission {
         let key_id: KeyPairId = format!("sha256:{}", c.repeat(64)).parse().unwrap();
-        let modes = AdmissionModes::from_config(&app.static_info().user_config);
         let req = KeyRequest {
             key_id,
             category: KeyCategory::Client,
@@ -87,7 +86,7 @@ mod test {
             name: None,
             addr: "10.0.0.1:1".to_string(),
         };
-        app.write_tx(move |tx| admit_key(tx, modes, &req))
+        app.write_tx(move |tx| admit_key(tx, AdmissionModes::load(tx)?, &req))
             .await
             .unwrap()
     }

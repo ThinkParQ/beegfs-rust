@@ -19,6 +19,8 @@ pub(crate) enum Config {
     CounterLastClientID,
     TrialSerial,
     IdentitiesVersion,
+    RegisterClientMode,
+    RegisterServerMode,
 }
 
 // Config entries that should not be changed after initially set. Note that this only controls the
@@ -35,6 +37,8 @@ impl Config {
             Config::CounterLastClientID => "counter_last_client_id",
             Config::TrialSerial => "trial_serial",
             Config::IdentitiesVersion => "identities_version",
+            Config::RegisterClientMode => "register_client_mode",
+            Config::RegisterServerMode => "register_server_mode",
         }
     }
 }

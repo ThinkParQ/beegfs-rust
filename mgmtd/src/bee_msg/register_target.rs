@@ -7,10 +7,11 @@ impl HandleWithResponse for RegisterTarget {
     async fn handle(self, app: &impl App, _req: &mut impl Request) -> Result<Self::Response> {
         fail_on_pre_shutdown(app)?;
 
-        let registration_disable = common::new_servers_disabled(app.static_info());
+        let legacy_disable = common::legacy_registration_disable(app.static_info());
 
         let (id, is_new) = app
             .write_tx(move |tx| {
+                let registration_disable = common::new_servers_disabled(tx, legacy_disable)?;
                 let reg_token = str::from_utf8(&self.reg_token)?;
 
                 if let Some(id) = try_resolve_num_id(

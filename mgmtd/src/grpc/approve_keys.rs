@@ -55,13 +55,12 @@ mod test {
     use super::*;
     use crate::app::test::*;
     use crate::bee_msg::{Admission, AdmissionModes, KeyCategory, KeyRequest, admit_key};
-    use crate::config::{Config, RegisterServerMode};
+    use crate::config::{RegisterClientMode, RegisterServerMode};
     use crate::grpc::get_pending_keys::get_pending_keys;
     use crate::grpc::reject_keys::reject_keys;
 
     async fn register_storage(app: &TestApp, c: &str) -> (KeyPairId, Admission) {
         let key_id: KeyPairId = format!("sha256:{}", c.repeat(64)).parse().unwrap();
-        let modes = AdmissionModes::from_config(&app.static_info().user_config);
         let req = KeyRequest {
             key_id,
             category: KeyCategory::Server,
@@ -71,7 +70,7 @@ mod test {
             addr: "10.0.0.2:8003".to_string(),
         };
         let admission = app
-            .write_tx(move |tx| admit_key(tx, modes, &req))
+            .write_tx(move |tx| admit_key(tx, AdmissionModes::load(tx)?, &req))
             .await
             .unwrap();
         (key_id, admission)
@@ -79,11 +78,9 @@ mod test {
 
     #[tokio::test]
     async fn approve_and_reject() {
-        let app = TestApp::non_legacy_with_config(Config {
-            register_server_mode: RegisterServerMode::Approval,
-            ..Default::default()
-        })
-        .await;
+        let app =
+            TestApp::non_legacy_with_modes(RegisterClientMode::Auto, RegisterServerMode::Approval)
+                .await;
 
         let (key_a, admission) = register_storage(&app, "a").await;
         assert_eq!(admission, Admission::Pending);
