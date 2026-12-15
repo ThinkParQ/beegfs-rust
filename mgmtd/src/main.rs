@@ -63,6 +63,8 @@ fn generate_key_file(path: &Path) -> Result<KeyPairId> {
     std::io::Write::write_all(&mut file, pem.as_bytes())
         .with_context(|| format!("Could not write connection key file {path:?}"))?;
 
+    println!("Generated key pair at {path:?}:\n{}", keypair.id());
+
     Ok(keypair.id())
 }
 
@@ -73,9 +75,7 @@ fn generate_key(config: &Config, path: &str) -> Result<()> {
         Path::new(path)
     };
 
-    let id = generate_key_file(path)?;
-    println!("Generated key pair {id} at {path:?}");
-
+    generate_key_file(path)?;
     Ok(())
 }
 
@@ -85,8 +85,7 @@ fn ensure_key_file(path: &Path) -> Result<()> {
         return Ok(());
     }
 
-    let id = generate_key_file(path)?;
-    println!("Generated key pair {id} at {path:?}");
+    generate_key_file(path)?;
     Ok(())
 }
 
@@ -350,7 +349,7 @@ fn print_identity_token(token: &str, scope: TokenScope, reusable: bool) {
     let usage = if reusable { "reusable" } else { "one-time" };
 
     println!(
-        "\nCreated a {usage} {scope} identity token. It is not shown again, store it now:\n\n\
+        "Created a {usage} {scope} identity token. It is not shown again, store it now:\n\
 {token}\n"
     );
 }
